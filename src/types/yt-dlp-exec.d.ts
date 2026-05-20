@@ -1,11 +1,10 @@
 declare module "yt-dlp-exec" {
-  import type { Options } from "node:child_process";
-
   type Flags = Record<string, string | number | boolean | undefined>;
+  type ProcessOptions = Record<string, unknown>;
 
   type YtDlpExec = {
-    (url: string | string[], flags?: Flags, options?: Options): Promise<unknown>;
-    exec(url: string | string[], flags?: Flags, options?: Options): Promise<unknown>;
+    (url: string | string[], flags?: Flags, options?: ProcessOptions): Promise<unknown>;
+    exec(url: string | string[], flags?: Flags, options?: ProcessOptions): Promise<unknown>;
   };
 
   const ytdlp: YtDlpExec;

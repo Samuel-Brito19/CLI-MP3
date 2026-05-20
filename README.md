@@ -1,6 +1,6 @@
 # cli-mp3
 
-TypeScript CLI that extracts MP3 audio from a YouTube video.
+TypeScript CLI that extracts and compresses MP3 audio from a YouTube video.
 
 ## Setup
 
@@ -14,6 +14,8 @@ npm install
 npm run dev -- "https://www.youtube.com/watch?v=VIDEO_ID"
 ```
 
+By default, files are saved directly to your system Downloads folder.
+
 ## Build
 
 ```bash
@@ -24,5 +26,5 @@ npm start -- "https://www.youtube.com/watch?v=VIDEO_ID"
 ## Options
 
 ```bash
-cli-mp3 <url> --output downloads --filename my-song --quality 192
+cli-mp3 <url> --output ~/Downloads --filename my-song --quality 192
 ```
