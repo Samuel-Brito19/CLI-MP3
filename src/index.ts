@@ -3,11 +3,10 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import ytdl from "@distube/ytdl-core";
 import { Command } from "commander";
-import ffmpeg from "fluent-ffmpeg";
 import ffmpegPath from "ffmpeg-static";
 import sanitize from "sanitize-filename";
+import ytdlp from "yt-dlp-exec";
 
 type CliOptions = {
   output: string;
@@ -19,7 +18,7 @@ const program = new Command();
 
 program
   .name("cli-mp3")
-  .description("Extract MP3 audio from a YouTube video.")
+  .description("Extract and compress MP3 audio from a YouTube video.")
   .argument("<url>", "YouTube video URL")
   .option("-o, --output <dir>", "directory for the generated MP3", "downloads")
   .option("-f, --filename <name>", "custom output filename without extension")
@@ -41,35 +40,44 @@ async function downloadMp3(url: string, options: CliOptions): Promise<void> {
     throw new Error("ffmpeg-static did not provide an ffmpeg binary for this platform.");
   }
 
-  if (!ytdl.validateURL(url)) {
-    throw new Error("Invalid YouTube URL.");
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(url);
+  } catch {
+    throw new Error("Invalid video URL.");
   }
 
-  ffmpeg.setFfmpegPath(ffmpegPath);
+  if (!parsedUrl.hostname.includes("youtube.com") && !parsedUrl.hostname.includes("youtu.be")) {
+    throw new Error("Only YouTube URLs are supported right now.");
+  }
 
-  const info = await ytdl.getInfo(url);
-  const videoTitle = info.videoDetails.title || "youtube-audio";
-  const baseName = sanitize(options.filename || videoTitle) || "youtube-audio";
   const outputDir = path.resolve(options.output);
-  const outputPath = path.join(outputDir, `${baseName}.mp3`);
-
   await fs.promises.mkdir(outputDir, { recursive: true });
 
-  const audioStream = ytdl.downloadFromInfo(info, {
-    filter: "audioonly",
-    quality: "highestaudio",
-  });
+  const baseName = options.filename ? sanitize(options.filename) : "%(title).200B";
+  const safeBaseName = baseName || "youtube-audio";
+  const outputTemplate = path.join(outputDir, `${safeBaseName}.%(ext)s`);
+  const audioQuality = normalizeAudioQuality(options.quality);
 
-  console.log(`Downloading: ${videoTitle}`);
+  console.log("Downloading and converting audio...");
 
-  await new Promise<void>((resolve, reject) => {
-    ffmpeg(audioStream)
-      .audioBitrate(options.quality)
-      .format("mp3")
-      .save(outputPath)
-      .on("error", reject)
-      .on("end", () => resolve());
-  });
+  await ytdlp.exec(
+    url,
+    {
+      extractAudio: true,
+      audioFormat: "mp3",
+      audioQuality,
+      ffmpegLocation: ffmpegPath,
+      output: outputTemplate,
+      noPlaylist: true,
+      noWarnings: true,
+    },
+    { stdio: "inherit" },
+  );
 
-  console.log(`Saved: ${outputPath}`);
+  console.log(`Saved MP3 in: ${outputDir}`);
+}
+
+function normalizeAudioQuality(value: string): string {
+  return /^\d+$/.test(value) ? `${value}K` : value;
 }
